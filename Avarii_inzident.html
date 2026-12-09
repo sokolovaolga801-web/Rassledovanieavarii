@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Практика: Авария или инцидент на ОПО</title>
+<style>
+  :root{
+    --white:#ffffff;
+    --blue-50:#eff6ff;
+    --blue-100:#dbeafe;
+    --blue-200:#bfdbfe;
+    --blue-300:#93c5fd;
+    --blue-500:#3b82f6;
+    --blue-600:#2563eb;
+    --blue-700:#1d4ed8;
+    --blue-900:#1e3a8a;
+    --ink:#0f172a;
+    --muted:#64748b;
+    --green:#16a34a;
+    --green-soft:#dcfce7;
+    --green-border:#86efac;
+    --red:#dc2626;
+    --red-soft:#fee2e2;
+    --red-border:#fca5a5;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    background:#ffffff;
+    color:var(--ink);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:16px;
+  }
+
+  .panel{
+    width:650px;
+    height:600px;
+    max-width:100%;
+    background:var(--white);
+    border-radius:20px;
+    border:1px solid var(--blue-200);
+    overflow:hidden;
+    display:flex;
+    flex-direction:column;
+  }
+
+  .head{padding:14px 22px 10px;text-align:center;flex-shrink:0;}
+  .head h1{
+    font-size:19px;margin:0 0 4px;line-height:1.2;
+    color:var(--blue-900);font-weight:800;
+  }
+  .head p{margin:0;color:var(--muted);font-size:12px;line-height:1.4;}
+
+  .bar{height:4px;background:var(--blue-100);flex-shrink:0;}
+  .bar > i{
+    display:block;height:100%;width:0;
+    background:linear-gradient(90deg,var(--blue-500),var(--blue-700));
+    transition:width .35s ease;
+  }
+
+  .body{
+    flex:1;
+    min-height:0;
+    padding:14px 22px 16px;
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+  }
+
+  .meta{
+    display:flex;justify-content:space-between;align-items:center;
+    font-size:12px;font-weight:700;letter-spacing:.02em;
+    color:var(--blue-700);flex-shrink:0;
+  }
+  .meta .score{color:var(--blue-600);}
+
+  .situation-image{
+    position:relative;
+    flex:1;
+    min-height:100px;
+    background:linear-gradient(135deg,var(--blue-50) 0%,var(--blue-100) 100%);
+    border:1px dashed var(--blue-300);
+    border-radius:14px;
+    overflow:hidden;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .situation-image img{
+    width:100%;height:100%;object-fit:cover;display:block;
+  }
+  .situation-image .placeholder{
+    position:absolute;inset:0;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:6px;color:var(--blue-500);font-size:12px;
+    text-align:center;padding:12px;
+  }
+  .situation-image .placeholder svg{width:32px;height:32px;opacity:.7;}
+  .situation-image .placeholder .num{
+    font-weight:700;color:var(--blue-700);
+    font-size:11px;letter-spacing:.05em;
+  }
+  .situation-image img[hidden] + .placeholder{display:flex;}
+  .situation-image img:not([hidden]) + .placeholder{display:none;}
+
+  /* --- Оверлей: верный = зелёный, неверный = красный --- */
+  .feedback{
+    position:absolute;inset:0;
+    display:none;
+    padding:16px 18px;
+    border-radius:14px;
+    font-size:13px;line-height:1.5;
+    overflow-y:auto;
+    z-index:5;
+    animation:overlay .24s ease;
+  }
+  .feedback.show{display:block;}
+  .feedback.ok{
+    background:rgba(220,252,231,.97);
+    border:2px solid var(--green);
+    color:#14532d;
+  }
+  .feedback.bad{
+    background:rgba(254,226,226,.97);
+    border:2px solid var(--red);
+    color:#7f1d1d;
+  }
+  .feedback b{display:block;margin-bottom:6px;font-size:14px;}
+  .feedback.ok b{color:#14532d;}
+  .feedback.bad b{color:#7f1d1d;}
+  .feedback .explain{margin:0 0 10px;}
+  .feedback .signs{
+    background:rgba(255,255,255,.85);
+    border-radius:10px;
+    padding:10px 12px;
+    border:1px solid var(--green-border);
+  }
+  .feedback.bad .signs{border-color:var(--red-border);}
+  .feedback .signs h4{
+    margin:0 0 4px;font-size:11px;letter-spacing:.08em;
+    text-transform:uppercase;font-weight:800;color:#14532d;
+  }
+  .feedback.bad .signs h4{color:#991b1b;}
+  .feedback .signs ul{margin:0;padding-left:16px;}
+  .feedback .signs li{margin:3px 0;font-size:12.5px;color:var(--ink);}
+
+  .situation{
+    font-size:14px;line-height:1.45;margin:0;
+    padding:10px 14px;
+    border-left:4px solid var(--blue-500);
+    color:var(--ink);
+    background:var(--blue-50);
+    border-radius:0 10px 10px 0;
+    flex-shrink:0;
+    display:-webkit-box;
+    -webkit-line-clamp:3;
+    -webkit-box-orient:vertical;
+    overflow:hidden;
+  }
+
+  .choices{
+    display:grid;grid-template-columns:1fr 1fr;gap:10px;
+    flex-shrink:0;
+  }
+  .choice{
+    appearance:none;
+    border:2px solid var(--blue-200);
+    background:var(--white);
+    color:var(--blue-900);
+    font-size:14px;font-weight:800;
+    padding:12px;
+    border-radius:12px;
+    cursor:pointer;
+    transition:.18s ease;
+    letter-spacing:.02em;
+  }
+  .choice:hover:not(:disabled){
+    border-color:var(--blue-600);
+    background:var(--blue-50);
+    transform:translateY(-1px);
+  }
+  .choice:disabled{cursor:default;opacity:.85;}
+
+  /* Верный ответ — зелёный */
+  .choice.correct{
+    border-color:var(--green);
+    background:var(--green-soft);
+    color:#14532d;
+    opacity:1;
+  }
+  /* Неверно выбранный — красный */
+  .choice.wrong{
+    border-color:var(--red);
+    background:var(--red-soft);
+    color:#7f1d1d;
+    opacity:1;
+  }
+
+  .actions{display:flex;justify-content:flex-end;flex-shrink:0;}
+  .btn{
+    appearance:none;border:0;border-radius:12px;
+    padding:11px 20px;font-size:13.5px;font-weight:700;
+    cursor:pointer;transition:.18s ease;font-family:inherit;
+  }
+  .btn.primary{background:var(--blue-600);color:#fff;}
+  .btn.primary:hover{background:var(--blue-700);transform:translateY(-1px);}
+
+  /* --- Результат --- */
+  .result{
+    display:none;
+    flex:1;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+    text-align:center;
+  }
+  .result.show{display:flex;animation:pop .3s ease;}
+  .ring{
+    width:120px;height:120px;border-radius:50%;
+    margin-bottom:14px;display:grid;place-items:center;
+    font-size:28px;font-weight:800;color:var(--blue-700);
+    background:conic-gradient(var(--blue-600) var(--p,0%),var(--blue-100) 0);
+    position:relative;
+  }
+  .ring::before{content:"";position:absolute;inset:11px;background:#fff;border-radius:50%;}
+  .ring span{position:relative;z-index:1;}
+  .result h2{margin:0 0 6px;font-size:20px;color:var(--blue-900);}
+  .result p{
+    margin:0 auto 18px;max-width:460px;
+    color:var(--muted);font-size:13px;line-height:1.5;
+  }
+  .verdict{
+    display:inline-block;padding:6px 14px;border-radius:999px;
+    font-size:12px;font-weight:700;margin-bottom:16px;
+  }
+  .verdict.good{background:var(--green-soft);color:#14532d;}
+  .verdict.mid{background:var(--blue-50);color:var(--blue-700);border:1px solid var(--blue-200);}
+  .verdict.poor{background:var(--red-soft);color:#7f1d1d;}
+
+  @keyframes pop{
+    from{opacity:0;transform:translateY(6px);}
+    to{opacity:1;transform:translateY(0);}
+  }
+  @keyframes overlay{
+    from{opacity:0;transform:scale(.98);}
+    to{opacity:1;transform:scale(1);}
+  }
+
+  @media (max-width:700px),(max-height:640px){
+    .panel{width:100%;height:auto;min-height:auto;}
+    .situation-image{aspect-ratio:650 / 400;flex:none;}
+    .situation{-webkit-line-clamp:unset;display:block;overflow:visible;}
+  }
+</style>
+</head>
+<body>
+<div class="panel">
+  <div class="head">
+    <h1>Авария или инцидент на ОПО?</h1>
+    <p>Проанализируйте ситуацию и примите решение о характере происшествия.</p>
+  </div>
+  <div class="bar"><i id="progressBar"></i></div>
+
+  <div class="body" id="quizScreen">
+    <div class="meta">
+      <span id="counter">Ситуация 1 из 10</span>
+      <span class="score" id="scoreLabel">Верно: 0</span>
+    </div>
+
+    <div class="situation-image">
+      <img id="situationImg" alt="Изображение ситуации" hidden>
+      <div class="placeholder">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="3"/>
+          <circle cx="9" cy="9" r="2"/>
+          <path d="M21 15l-5-5L5 21"/>
+        </svg>
+        <span class="num" id="imgPlaceholderNum">1.png</span>
+        <span>Место для изображения</span>
+      </div>
+      <div class="feedback" id="feedback"></div>
+    </div>
+
+    <p class="situation" id="situation">…</p>
+
+    <div class="choices">
+      <button class="choice" id="btnAccident">Авария</button>
+      <button class="choice" id="btnIncident">Инцидент</button>
+    </div>
+
+    <div class="actions">
+      <button class="btn primary" id="nextBtn" style="display:none;">Далее →</button>
+    </div>
+  </div>
+
+  <div class="result" id="resultScreen">
+    <div class="ring" id="ring"><span id="ringText">0%</span></div>
+    <div class="verdict" id="verdict"></div>
+    <h2 id="resultTitle">Задание завершено</h2>
+    <p id="resultText"></p>
+    <button class="btn primary" id="restartBtn">Пройти заново</button>
+  </div>
+</div>
+
+<script>
+  const DATA = [
+    { text:"Взрыв с последующим полным возгоранием топлива в баке хранения ГСМ.", answer:"accident",
+      why:"Взрыв и пожар — неконтролируемые процессы горения и разрушения. Это классифицируется как авария.",
+      signs:["Неконтролируемый процесс горения (пожар)","Взрыв — разрушение с выделением энергии","Разрушение технического устройства (бака хранения ГСМ)"]},
+    { text:"Пожар в месте утечки природного газа в результате несоблюдения мер пожарной безопасности.", answer:"accident",
+      why:"Пожар — неконтролируемый процесс горения, относящийся к авариям.",
+      signs:["Неконтролируемый процесс горения","Воздействие на объект и угроза жизни людей"]},
+    { text:"В результате взрыва скопившегося водорода произошло полное разрушение здания водоподготовки.", answer:"accident",
+      why:"Разрушение производственного здания в результате взрыва — авария.",
+      signs:["Взрыв газа","Полное разрушение здания — объекта капитального строительства","Утрата производственного объекта"]},
+    { text:"Свищ на железнодорожной цистерне азотной кислоты. Кислота попала в почву, два работника отравились едкими парами.", answer:"accident",
+      why:"Выброс опасных веществ в окружающую среду и поражение людей — авария.",
+      signs:["Выброс опасного химического вещества в окружающую среду","Воздействие на почву","Поражение (отравление) работников"]},
+    { text:"Воздушный ресивер не выдержал пневматических испытаний.", answer:"accident",
+      why:"Разрыв (разрушение) сосуда под давлением — авария.",
+      signs:["Разрушение (разрыв) сосуда, работающего под давлением","Разрушение технического устройства"]},
+    { text:"Сползание автокрана в карьер при подъёме груза.", answer:"incident",
+      why:"Нарушение технологического процесса, но кран не разрушен — требуются лишь небольшие восстановительные работы. Это инцидент.",
+      signs:["Нарушение технологического процесса","Техническое устройство не разрушено","Нет воздействия на людей и окружающую среду","Требуется небольшой объём восстановительных работ"]},
+    { text:"Нехарактерный для металлургического завода выброс дыма рыжего цвета.", answer:"incident",
+      why:"Нарушение технологии ведения процесса плавки — инцидент.",
+      signs:["Нарушение технологии ведения процесса плавки","Отклонение параметров, но без разрушения оборудования","Нет поражения людей и выброса опасных веществ в среду"]},
+    { text:"Выброс пара через вышедший из строя предохранительный клапан.", answer:"incident",
+      why:"Неисправность клапана привела к нарушению нормальной работы, но без разрушительных или взрывных последствий — инцидент.",
+      signs:["Неисправность (отказ) технического устройства","Нарушение нормальной работы оборудования","Отсутствие разрушений, взрывов и пожара"]},
+    { text:"Коррозия металлоконструкций подъёмного крана.", answer:"incident",
+      why:"Повреждение металлоконструкции — инцидент; при неустранении дефекта может возникнуть аварийная ситуация.",
+      signs:["Повреждение (дефект) металлоконструкции","Угроза перерастания в аварию при неустранении дефекта","Разрушения ещё не произошло"]},
+    { text:"Вмятина на газопроводе.", answer:"incident",
+      why:"Дефект трубопровода — инцидент. Вмятины сужают сечение и повышают нагрузку, что в будущем может привести к аварии.",
+      signs:["Дефект (повреждение) трубопровода","Сужение сечения и повышение нагрузки","Разрушения и утечки не произошло"]}
+  ];
+
+  const state = { index:0, score:0, answered:false };
+  const el = {
+    progress:document.getElementById('progressBar'),
+    counter:document.getElementById('counter'),
+    scoreLabel:document.getElementById('scoreLabel'),
+    situation:document.getElementById('situation'),
+    situationImg:document.getElementById('situationImg'),
+    imgPlaceholderNum:document.getElementById('imgPlaceholderNum'),
+    btnAccident:document.getElementById('btnAccident'),
+    btnIncident:document.getElementById('btnIncident'),
+    feedback:document.getElementById('feedback'),
+    nextBtn:document.getElementById('nextBtn'),
+    quizScreen:document.getElementById('quizScreen'),
+    resultScreen:document.getElementById('resultScreen'),
+    ring:document.getElementById('ring'),
+    ringText:document.getElementById('ringText'),
+    verdict:document.getElementById('verdict'),
+    resultTitle:document.getElementById('resultTitle'),
+    resultText:document.getElementById('resultText'),
+    restartBtn:document.getElementById('restartBtn')
+  };
+
+  function loadImage(n){
+    const filename = `${n}.png`;
+    el.imgPlaceholderNum.textContent = filename;
+    el.situationImg.hidden = true;
+    el.situationImg.removeAttribute('src');
+    el.situationImg.onload = () => { el.situationImg.hidden = false; };
+    el.situationImg.onerror = () => {
+      el.situationImg.hidden = true;
+      el.situationImg.removeAttribute('src');
+    };
+    el.situationImg.src = filename;
+  }
+
+  function render(){
+    const item = DATA[state.index];
+    state.answered = false;
+    el.situation.textContent = item.text;
+    el.counter.textContent = `Ситуация ${state.index + 1} из ${DATA.length}`;
+    el.scoreLabel.textContent = `Верно: ${state.score}`;
+    el.progress.style.width = `${(state.index / DATA.length) * 100}%`;
+    loadImage(state.index + 1);
+    el.feedback.className = 'feedback';
+    el.feedback.innerHTML = '';
+    el.nextBtn.style.display = 'none';
+    el.nextBtn.textContent = state.index === DATA.length - 1 ? 'Показать результат' : 'Далее →';
+    [el.btnAccident, el.btnIncident].forEach(b => {
+      b.disabled = false;
+      b.classList.remove('correct', 'wrong');
+    });
+  }
+
+  function choose(value){
+    if (state.answered) return;
+    state.answered = true;
+    const item = DATA[state.index];
+    const isCorrect = value === item.answer;
+    if (isCorrect) state.score++;
+    el.btnAccident.disabled = true;
+    el.btnIncident.disabled = true;
+    const correctBtn = item.answer === 'accident' ? el.btnAccident : el.btnIncident;
+    const chosenBtn  = value === 'accident' ? el.btnAccident : el.btnIncident;
+    correctBtn.classList.add('correct');
+    if (!isCorrect) chosenBtn.classList.add('wrong');
+    const signsHtml = (item.signs || []).map(s => `<li>${s}</li>`).join('');
+    el.feedback.className = `feedback show ${isCorrect ? 'ok' : 'bad'}`;
+    el.feedback.innerHTML = `
+      <b>${isCorrect ? '✔ Верно! Это ' : '✘ Неверно. Правильный ответ: '}
+      ${item.answer === 'accident' ? 'АВАРИЯ' : 'ИНЦИДЕНТ'}</b>
+      <p class="explain">${item.why}</p>
+      <div class="signs">
+        <h4>Признаки идентификации</h4>
+        <ul>${signsHtml}</ul>
+      </div>
+    `;
+    el.scoreLabel.textContent = `Верно: ${state.score}`;
+    el.nextBtn.style.display = 'inline-block';
+  }
+
+  function next(){
+    if (state.index < DATA.length - 1) { state.index++; render(); }
+    else { showResult(); }
+  }
+
+  function showResult(){
+    el.quizScreen.style.display = 'none';
+    el.resultScreen.classList.add('show');
+    const percent = Math.round((state.score / DATA.length) * 100);
+    el.progress.style.width = '100%';
+    el.ring.style.setProperty('--p', `${percent}%`);
+    el.ringText.textContent = `${percent}%`;
+    let verdictClass = 'poor', verdictText = 'Нужно повторить материал';
+    let title = 'Стоит вернуться к теории';
+    let text = `Вы верно классифицировали ${state.score} из ${DATA.length} ситуаций. Пересмотрите критерии: авария — уже случившееся разрушение, взрыв, пожар или воздействие на людей и среду; инцидент — нарушение процесса или дефект без таких последствий.`;
+    if (percent >= 90) {
+      verdictClass = 'good'; verdictText = 'Отличный результат';
+      title = 'Навык сформирован';
+      text = `Вы верно классифицировали ${state.score} из ${DATA.length} ситуаций. Вы уверенно различаете аварию и инцидент и готовы принимать решение о проведении расследования.`;
+    } else if (percent >= 60) {
+      verdictClass = 'mid'; verdictText = 'Хорошо, но есть пробелы';
+      title = 'Почти получилось';
+      text = `Вы верно классифицировали ${state.score} из ${DATA.length} ситуаций. Обратите внимание на тонкую грань: дефект оборудования без разрушения — это ещё инцидент, а не авария.`;
+    }
+    el.verdict.className = `verdict ${verdictClass}`;
+    el.verdict.textContent = verdictText;
+    el.resultTitle.textContent = title;
+    el.resultText.textContent = text;
+  }
+
+  function restart(){
+    state.index = 0; state.score = 0;
+    el.resultScreen.classList.remove('show');
+    el.quizScreen.style.display = 'flex';
+    render();
+  }
+
+  el.btnAccident.addEventListener('click', () => choose('accident'));
+  el.btnIncident.addEventListener('click', () => choose('incident'));
+  el.nextBtn.addEventListener('click', next);
+  el.restartBtn.addEventListener('click', restart);
+
+  render();
+</script>
+</body>
+</html>
